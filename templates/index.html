@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brutal Interview Coach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+    .chat-bubble-coach { background: #fff; border: 1px solid #e2e8f0; }
+    .chat-bubble-you   { background: #0f172a; color: #f8fafc; }
+    .chat-bubble-followup { background: #fef3c7; border: 1px solid #fcd34d; }
+    .chat-bubble-question { background: #ecfdf5; border: 1px solid #6ee7b7; }
+    .chat-bubble-score { background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 0.9rem; }
+    .prose-report h1, .prose-report h2 { font-weight: 700; margin: 1.2rem 0 0.6rem; }
+    .prose-report h2 { font-size: 1.1rem; color: #0f172a; }
+    .prose-report ul { list-style: disc; padding-left: 1.4rem; margin: 0.4rem 0; }
+    .prose-report ol { list-style: decimal; padding-left: 1.4rem; margin: 0.4rem 0; }
+    .prose-report p  { margin: 0.5rem 0; line-height: 1.5; }
+    .prose-report strong { color: #0f172a; }
+    .scroll-fade::after {
+      content: ''; position: sticky; bottom: 0; height: 2rem; display: block;
+      background: linear-gradient(to bottom, rgba(248,250,252,0), #f8fafc);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+<div x-data="app()" x-init="init()" x-cloak class="flex h-screen overflow-hidden">
+
+  <!-- =============================== Sidebar ================================ -->
+  <aside class="w-72 border-r border-slate-200 bg-white flex flex-col">
+    <div class="p-4 border-b border-slate-200">
+      <h1 class="text-base font-bold leading-tight">Brutal Interview Coach</h1>
+      <p class="text-xs text-slate-500 mt-1">Honest practice. Sharp follow-ups.</p>
+    </div>
+    <div class="p-3">
+      <button @click="newSession()"
+              class="w-full px-3 py-2 bg-slate-900 text-white text-sm font-medium rounded-md hover:bg-slate-700 transition">
+        + New Session
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto px-2 pb-3">
+      <p class="text-xs uppercase text-slate-400 font-semibold px-2 my-2">Past sessions</p>
+      <template x-for="s in sessions" :key="s.id">
+        <div class="group flex items-stretch gap-1 mb-1">
+          <button @click="loadSession(s.id)"
+                  :class="sessionId === s.id ? 'bg-slate-100' : 'hover:bg-slate-50'"
+                  class="flex-1 text-left px-2 py-2 rounded text-sm transition">
+            <div class="flex items-center justify-between">
+              <span class="font-medium truncate" x-text="s.jd_role"></span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded uppercase font-semibold"
+                    :class="s.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                    x-text="s.status"></span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">
+              <span x-text="s.progress"></span> · <span x-text="formatDate(s.created_at)"></span>
+            </div>
+          </button>
+          <button @click="deleteSession(s.id)"
+                  class="opacity-0 group-hover:opacity-100 px-2 text-slate-400 hover:text-red-600 text-sm">
+            ×
+          </button>
+        </div>
+      </template>
+      <p x-show="sessions.length === 0" class="text-xs text-slate-400 px-2 mt-3">
+        No sessions yet. Click "+ New Session" to start.
+      </p>
+    </div>
+  </aside>
+
+  <!-- =============================== Main =================================== -->
+  <main class="flex-1 flex flex-col bg-slate-50">
+
+    <!-- ----- Setup view ----- -->
+    <div x-show="view === 'setup'" class="flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto">
+      <div class="w-full max-w-xl bg-white border border-slate-200 rounded-lg shadow-sm p-6">
+        <h2 class="text-lg font-bold mb-1">Start a new interview</h2>
+        <p class="text-sm text-slate-500 mb-5">Upload your resume and paste a real job description. The coach will tailor every question to both.</p>
+
+        <label class="block text-sm font-medium mb-1">Resume (PDF)</label>
+        <input type="file" accept="application/pdf" @change="resumeFile = $event.target.files[0]"
+               class="block w-full text-sm border border-slate-300 rounded px-3 py-2 mb-4 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:bg-slate-100 file:text-slate-700" />
+
+        <label class="block text-sm font-medium mb-1">Job description</label>
+        <textarea x-model="jdText" rows="9"
+                  placeholder="Paste the JD here. Include responsibilities, requirements, and any 'nice to have' bits."
+                  class="block w-full text-sm border border-slate-300 rounded px-3 py-2 mb-4 font-mono"></textarea>
+
+        <button @click="startInterview()" :disabled="!resumeFile || !jdText.trim() || loading"
+                class="w-full px-4 py-2.5 bg-slate-900 text-white font-medium rounded-md hover:bg-slate-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition">
+          <span x-show="!loading">Start interview</span>
+          <span x-show="loading">Analyzing...</span>
+        </button>
+        <p x-show="loading" class="text-xs text-slate-500 text-center mt-3" x-text="loadingMsg"></p>
+      </div>
+    </div>
+
+    <!-- ----- Chat view ----- -->
+    <div x-show="view === 'chat'" class="flex-1 flex flex-col overflow-hidden">
+      <header class="border-b border-slate-200 bg-white px-6 py-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase text-slate-500 font-semibold">Live interview</p>
+          <p class="text-sm font-bold">Question <span x-text="currentQuestionNum"></span>/<span x-text="totalQuestions"></span></p>
+        </div>
+        <button @click="newSession()" class="text-xs text-slate-500 hover:text-slate-900">End session</button>
+      </header>
+
+      <div id="msg-scroll" class="flex-1 overflow-y-auto px-6 py-5 space-y-3">
+        <template x-for="(m, idx) in messages" :key="idx">
+          <div :class="m.role === 'you' ? 'flex justify-end' : 'flex justify-start'">
+
+            <!-- Question card -->
+            <div x-show="m.type === 'question'"
+                 class="chat-bubble-question max-w-2xl px-4 py-3 rounded-lg">
+              <p class="text-[10px] uppercase font-bold text-emerald-700" x-text="(m.qType || 'question') + ' · Q' + (m.qNum||'')"></p>
+              <p class="mt-1 font-medium text-slate-900 whitespace-pre-wrap" x-text="m.content"></p>
+            </div>
+
+            <!-- Follow-up card -->
+            <div x-show="m.type === 'followup'"
+                 class="chat-bubble-followup max-w-2xl px-4 py-3 rounded-lg">
+              <p class="text-[10px] uppercase font-bold text-amber-700">
+                Follow-up <span x-show="m.num" x-text="m.num + ' / ' + m.max"></span>
+              </p>
+              <p class="mt-1 text-slate-900 whitespace-pre-wrap" x-text="m.content"></p>
+            </div>
+
+            <!-- Your answer -->
+            <div x-show="m.type === 'answer'"
+                 class="chat-bubble-you max-w-2xl px-4 py-3 rounded-lg whitespace-pre-wrap"
+                 x-text="m.content"></div>
+
+            <!-- Score card -->
+            <div x-show="m.type === 'score'"
+                 class="chat-bubble-score max-w-2xl px-4 py-3 rounded-lg w-full">
+              <p class="text-[10px] uppercase font-bold text-slate-600 mb-2">Score for that answer</p>
+              <div class="grid grid-cols-4 gap-2 text-xs">
+                <template x-for="key in ['situation','task','action','result']" :key="key">
+                  <div class="bg-white px-2 py-1.5 rounded border border-slate-200">
+                    <p class="font-bold uppercase text-[10px] text-slate-500" x-text="key"></p>
+                    <p class="font-bold text-base text-slate-900" x-text="(m.content[key] && m.content[key].score) || 0"></p>
+                  </div>
+                </template>
+              </div>
+              <p class="text-xs mt-2"><span class="font-semibold">Biggest weakness:</span> <span x-text="m.content.biggest_weakness"></span></p>
+              <p class="text-xs mt-1"><span class="font-semibold">Overall:</span> <span x-text="m.content.overall"></span>/5</p>
+            </div>
+
+          </div>
+        </template>
+
+        <!-- Thinking indicator -->
+        <div x-show="loading" class="flex justify-start">
+          <div class="chat-bubble-coach px-4 py-3 rounded-lg text-sm text-slate-500">
+            <span x-text="loadingMsg || 'Coach is thinking...'"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Composer -->
+      <div class="border-t border-slate-200 bg-white px-6 py-4">
+        <textarea x-model="currentAnswer" rows="3"
+                  @keydown.enter.prevent="if ($event.ctrlKey || $event.metaKey) submitAnswer()"
+                  placeholder="Type your answer. Ctrl+Enter to submit."
+                  class="block w-full text-sm border border-slate-300 rounded px-3 py-2 mb-2"></textarea>
+        <div class="flex justify-between items-center">
+          <p class="text-xs text-slate-500">Be specific. Numbers, names, decisions. The coach will drill into anything vague.</p>
+          <button @click="submitAnswer()" :disabled="!currentAnswer.trim() || loading"
+                  class="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded hover:bg-slate-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition">
+            Submit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ----- Report view ----- -->
+    <div x-show="view === 'report'" class="flex-1 overflow-y-auto p-6">
+      <div class="max-w-3xl mx-auto">
+        <div class="bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">End-of-session report</h2>
+            <button @click="newSession()" class="text-sm px-3 py-1.5 bg-slate-900 text-white rounded hover:bg-slate-700">New session</button>
+          </div>
+          <div class="prose-report text-sm text-slate-700" x-html="renderMarkdown(report)"></div>
+        </div>
+
+        <h3 class="text-base font-bold mt-6 mb-2 text-slate-900">Per-question breakdown</h3>
+        <template x-for="(r, idx) in results" :key="idx">
+          <div class="bg-white border border-slate-200 rounded-lg p-4 mb-3">
+            <p class="text-[10px] uppercase font-bold text-emerald-700"
+               x-text="(r.question.type || 'question') + ' · Q' + (idx+1)"></p>
+            <p class="text-sm font-medium mt-1" x-text="r.question.question"></p>
+            <div class="grid grid-cols-5 gap-2 mt-3 text-xs">
+              <template x-for="key in ['situation','task','action','result','overall']" :key="key">
+                <div class="bg-slate-50 px-2 py-1.5 rounded border border-slate-200">
+                  <p class="font-bold uppercase text-[10px] text-slate-500" x-text="key === 'overall' ? 'Overall' : key"></p>
+                  <p class="font-bold text-base text-slate-900"
+                     x-text="key === 'overall' ? r.score.overall : (r.score[key] && r.score[key].score)"></p>
+                </div>
+              </template>
+            </div>
+            <p class="text-xs mt-2 text-slate-600"><span class="font-semibold">Weakness:</span> <span x-text="r.score.biggest_weakness"></span></p>
+            <p class="text-xs mt-1 text-slate-500">Follow-ups used: <span x-text="r.followups_used"></span></p>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ----- Empty initial state ----- -->
+    <div x-show="view === 'empty'" class="flex-1 flex items-center justify-center text-slate-400 text-sm">
+      Loading...
+    </div>
+
+  </main>
+</div>
+
+<script>
+function app() {
+  return {
+    sessions: [],
+    sessionId: null,
+    view: 'setup',
+    loading: false,
+    loadingMsg: '',
+
+    resumeFile: null,
+    jdText: '',
+
+    messages: [],
+    currentQuestionNum: 0,
+    totalQuestions: 0,
+    currentAnswer: '',
+
+    report: '',
+    results: [],
+
+    async init() {
+      await this.refreshSessions();
+    },
+
+    formatDate(iso) {
+      try {
+        return new Date(iso).toLocaleString(undefined, {
+          month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+        });
+      } catch { return iso; }
+    },
+
+    renderMarkdown(text) {
+      return marked.parse(text || '');
+    },
+
+    scrollToBottom() {
+      this.$nextTick(() => {
+        const el = document.getElementById('msg-scroll');
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+
+    async refreshSessions() {
+      try {
+        const r = await fetch('/api/sessions');
+        const d = await r.json();
+        this.sessions = d.sessions || [];
+      } catch (e) { console.error(e); }
+    },
+
+    newSession() {
+      this.view = 'setup';
+      this.sessionId = null;
+      this.resumeFile = null;
+      this.jdText = '';
+      this.messages = [];
+      this.report = '';
+      this.results = [];
+      this.currentAnswer = '';
+      this.currentQuestionNum = 0;
+      this.totalQuestions = 0;
+    },
+
+    async startInterview() {
+      if (!this.resumeFile || !this.jdText.trim()) return;
+      this.loading = true;
+      this.loadingMsg = 'Reading your resume and analyzing the JD...';
+      const fd = new FormData();
+      fd.append('resume', this.resumeFile);
+      fd.append('jd', this.jdText);
+      try {
+        const r = await fetch('/api/sessions', { method: 'POST', body: fd });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          alert(err.detail || 'Failed to start session');
+          return;
+        }
+        const d = await r.json();
+        this.sessionId = d.session_id;
+        this.totalQuestions = d.total;
+        this.currentQuestionNum = d.q_num;
+        this.messages = [{
+          role: 'coach', type: 'question', content: d.question.question,
+          qType: d.question.type, qNum: d.q_num, total: d.total,
+        }];
+        this.view = 'chat';
+        await this.refreshSessions();
+        this.scrollToBottom();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async submitAnswer() {
+      const ans = this.currentAnswer.trim();
+      if (!ans || this.loading) return;
+      this.messages.push({ role: 'you', type: 'answer', content: ans });
+      this.currentAnswer = '';
+      this.scrollToBottom();
+      this.loading = true;
+      this.loadingMsg = 'Coach is thinking...';
+      try {
+        const r = await fetch(`/api/sessions/${this.sessionId}/answer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer: ans }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          alert(err.detail || 'Error from server');
+          return;
+        }
+        const d = await r.json();
+        if (d.type === 'followup') {
+          this.messages.push({
+            role: 'coach', type: 'followup', content: d.followup,
+            num: d.followup_num, max: d.max_followups,
+          });
+        } else if (d.type === 'next') {
+          this.messages.push({ role: 'coach', type: 'score', content: d.scored });
+          this.currentQuestionNum = d.q_num;
+          this.messages.push({
+            role: 'coach', type: 'question', content: d.question.question,
+            qType: d.question.type, qNum: d.q_num, total: d.total,
+          });
+        } else if (d.type === 'complete') {
+          this.messages.push({ role: 'coach', type: 'score', content: d.scored });
+          this.report = d.report;
+          this.results = d.results;
+          this.view = 'report';
+          await this.refreshSessions();
+        }
+        this.scrollToBottom();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadSession(id) {
+      this.loading = true;
+      this.loadingMsg = 'Loading session...';
+      try {
+        const r = await fetch(`/api/sessions/${id}`);
+        const s = await r.json();
+        this.sessionId = id;
+        this.messages = [];
+        this.totalQuestions = s.questions.length;
+
+        // Replay completed-question results
+        for (let i = 0; i < s.results.length; i++) {
+          const result = s.results[i];
+          this.messages.push({
+            role: 'coach', type: 'question', content: result.question.question,
+            qType: result.question.type, qNum: i + 1, total: s.questions.length,
+          });
+          for (let j = 0; j < result.answers.length; j++) {
+            this.messages.push({ role: 'you', type: 'answer', content: result.answers[j] });
+            if (j < result.answers.length - 1) {
+              this.messages.push({
+                role: 'coach', type: 'followup',
+                content: '(follow-up was here — text not stored in v1)',
+              });
+            }
+          }
+          this.messages.push({ role: 'coach', type: 'score', content: result.score });
+        }
+
+        if (s.status === 'completed') {
+          this.report = s.report || '';
+          this.results = s.results;
+          this.view = 'report';
+        } else {
+          // Active session — show the next question and any partial answers
+          const currentQ = s.questions[s.current_q];
+          if (currentQ) {
+            this.messages.push({
+              role: 'coach', type: 'question', content: currentQ.question,
+              qType: currentQ.type, qNum: s.current_q + 1, total: s.questions.length,
+            });
+            for (const ans of s.cur_answers) {
+              this.messages.push({ role: 'you', type: 'answer', content: ans });
+            }
+            this.currentQuestionNum = s.current_q + 1;
+          }
+          this.view = 'chat';
+        }
+        this.scrollToBottom();
+      } catch (e) {
+        alert('Error loading session: ' + e.message);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async deleteSession(id) {
+      if (!confirm('Delete this session permanently?')) return;
+      await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
+      if (this.sessionId === id) this.newSession();
+      await this.refreshSessions();
+    },
+  };
+}
+</script>
+</body>
+</html>

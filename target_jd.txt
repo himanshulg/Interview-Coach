@@ -1,0 +1,36 @@
+Mid-Level Laravel / Backend Developer
+Location: Remote / Bengaluru, India
+Experience: 2 - 4 years
+
+About the role
+We are a fast-growing SaaS startup looking for a Mid-Level Laravel Developer to own backend modules end-to-end. You will work directly with product and design to ship features that serve 500K+ active users, with measurable impact on performance, reliability, and developer velocity.
+
+What you'll do
+- Design and build RESTful APIs in Laravel that power our web app and React Native mobile apps.
+- Own the database layer: write performant Eloquent queries, design schemas for new features, and optimize slow queries on tables with millions of rows.
+- Refactor legacy Blade + jQuery flows into cleaner, testable components — measured by reduced bug count and faster ship velocity.
+- Write meaningful tests (PHPUnit / Pest) for the modules you ship. We expect at least 70% coverage on new code.
+- Participate in code reviews — give and receive direct, useful feedback.
+- Debug production incidents using logs, metrics, and tracing. Be on a light on-call rotation after 6 months.
+- Improve observability: structured logging, error tracking (Sentry), basic performance monitoring.
+
+What we're looking for
+- 2+ years writing production Laravel — you understand the request lifecycle, middleware, service container, queues, and events.
+- Strong MySQL: you can read an EXPLAIN plan, design indexes, and have at least one war story of optimizing a slow query.
+- Comfort with REST API design — versioning, auth (Sanctum / JWT), pagination, rate limiting, error contracts.
+- Git proficiency — branching, rebasing, and writing clean PRs.
+- Basic understanding of caching (Redis), queues (Laravel Horizon), and background jobs.
+- Have shipped at least one feature where you can describe: the business problem, your technical decisions, the trade-offs you rejected, and the measurable outcome.
+
+Nice to have
+- Experience with Docker and CI/CD pipelines (GitHub Actions or GitLab CI).
+- Exposure to React or Vue on the frontend.
+- Familiarity with cloud (AWS / DigitalOcean) — deploying Laravel apps, managing environment configs.
+- Open-source contributions or a public GitHub portfolio.
+
+Interview process
+1. Resume screen + 30-min recruiter call
+2. Technical screen: 60 min — Laravel + MySQL questions, focused on real problems you've shipped
+3. Take-home: small Laravel feature with tests (~4 hours)
+4. System design + behavioral: 90 min — design a small system, walk through past projects
+5. Founder chat: 30 min
